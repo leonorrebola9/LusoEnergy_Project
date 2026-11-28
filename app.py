@@ -10,8 +10,6 @@ Páginas (menu no topo):
     2. Padrões         sazonalidade com filtros + mapa dos dias (PCA) (9.2)
     3. Previsão        consumo do dia seguinte, Parte III (9.3)
     4. Monitorização   replay do fluxo + alarmes z-score com controlos (9.4)
-
-python -m streamlit run app.py
 """
 from pathlib import Path
 
@@ -23,6 +21,7 @@ import plotly.io as pio
 import streamlit as st
 
 from src.utils import carregar_dados, reindexar_minuto, tabela_lacunas, missing_por_dia, dias_validos
+from src.utils import energia_diaria as agregar_por_dia
 from src.fluxo import Welford, JanelaDeslizante, EWMA, AlarmeZ
 
 RAIZ = Path(__file__).resolve().parent
@@ -58,7 +57,7 @@ if not _cfg.exists():
     except OSError:
         pass
 
-st.set_page_config(page_title="LusoEnergia — Consumo da habitação", page_icon="", layout="wide",
+st.set_page_config(page_title="LusoEnergia — Consumo da habitação", page_icon="ϟ", layout="wide",
                    initial_sidebar_state="collapsed")
 
 # Aspeto comum a todos os gráficos (fundo limpo, grelha discreta, tooltip branco)
@@ -162,11 +161,8 @@ def ler_tratado():
 
 @st.cache_data
 def energia_diaria():
-    """kWh de cada dia; dias com menos de 80 % dos minutos ficam NaN (como nas Partes III e IV)."""
-    p = ler_tratado()["Global_active_power"]
-    kwh = p.resample("D").mean() * 24
-    kwh[p.notna().resample("D").sum() < 0.8 * 1440] = np.nan
-    return kwh
+    """kWh de cada dia; dias com menos de 80 % dos minutos ficam NaN (src/utils.py, a mesma conta da Parte III)."""
+    return agregar_por_dia(ler_tratado())["Global_active_power"]
 
 
 @st.cache_data
@@ -237,8 +233,8 @@ def numeros_chave():
 def pagina_inicio():
     st.markdown('<div class="hero grande"><h1> Como consome esta casa?</h1>'
                 '<p>Dezoito meses de leituras ao minuto de uma habitação em Sceaux (França), transformados em '
-                'respostas para a LusoEnergia - quanto e quando se consome no presente, no futuro e quando é '
-                'que algo está fora do normal.''</p></div>', unsafe_allow_html=True)
+                'respostas para a LusoEnergia: quanto se consome, quando, quanto se vai consumir amanhã e '
+                'quando é que alguma coisa está fora do normal.</p></div>', unsafe_allow_html=True)
     k = numeros_chave()
     prev = ler_output("3_previsoes.csv")
 
