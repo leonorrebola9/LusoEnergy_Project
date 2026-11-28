@@ -162,6 +162,24 @@ def dias_validos(df, max_frac_missing=0.1, coluna="Global_active_power"):
     return f[f <= max_frac_missing].index
 
 
+def energia_diaria(tratado, min_frac_leituras=0.8):
+    """Consumo de cada dia a partir dos dados tratados ao minuto (Parte III e dashboard).
+
+    Potencias (kW, kVAr) -> energia do dia (kWh, kVArh): media do dia x 24 h.
+    Submedicoes (Wh por minuto) -> kWh por dia.
+    Dias com menos de `min_frac_leituras` dos minutos lidos ficam NaN.
+    """
+    subs = ["Sub_metering_1", "Sub_metering_2", "Sub_metering_3"]
+    n_leit = tratado["Global_active_power"].notna().resample("D").sum()      # minutos com leitura em cada dia
+    diario = pd.DataFrame({
+        "Global_active_power": tratado["Global_active_power"].resample("D").mean() * 24,
+        "Global_reactive_power": tratado["Global_reactive_power"].resample("D").mean() * 24,
+        **{c: tratado[c].resample("D").mean() * 1440 / 1000 for c in subs},
+    })
+    diario.loc[n_leit < min_frac_leituras * 1440] = np.nan
+    return diario
+
+
 # no utils.py, logo a seguir ao CSV_PADRAO
 PASTA_FIGURAS = Path(__file__).resolve().parent.parent / "figures"
 
