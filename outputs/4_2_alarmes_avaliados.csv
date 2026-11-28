@@ -1,0 +1,6 @@
+#,instante,dia_semana,kW_15min,media_24h,desvio_24h,z,wh_cozinha,wh_lavandaria,wh_aquecedor_ac,wh_outros,o_que_aconteceu,avaliacao
+1,2008-08-31 14:15:00,dom,2.198,0.2,0.097,19.98,0,0,268,282,regresso das férias,real
+2,2008-08-09 15:30:00,sáb,1.963,0.223,0.159,10.98,0,0,10,481,consumo com a casa vazia,real
+3,2008-10-28 18:45:00,ter,3.52,0.389,0.31,10.11,569,0,0,311,jantar depois de um dia calmo,falso
+4,2009-02-22 17:00:00,dom,7.715,0.599,0.749,9.5,240,1003,249,437,pico com tudo ligado,real
+5,2008-11-04 19:00:00,ter,4.319,0.667,0.831,4.39,0,650,0,430,rotina depois de dias calmos,falso
