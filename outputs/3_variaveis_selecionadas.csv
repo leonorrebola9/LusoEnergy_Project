@@ -1,0 +1,11 @@
+variavel,fonte,descricao,filter_mi,wrapper_rfe,embedded_lasso,total_15
+mm_7,Global_active_power,média dos 7 dias anteriores,5,4,4,13
+temp_mm7,temp,temperatura média dos 7 dias anteriores,4,5,3,12
+mes_cos,datetime,mês (cosseno),5,3,3,11
+lag_2,Global_active_power,consumo de anteontem,4,4,3,11
+lag_1,Global_active_power,consumo de ontem,5,2,4,11
+Sub_metering_2_lag1,Sub_metering_2,"lavandaria + frigorífico, ontem (kWh)",1,5,4,10
+fim_semana,datetime,dia a prever é sábado/domingo,0,5,5,10
+lag_7,Global_active_power,consumo há 7 dias (mesmo dia da semana),1,5,3,9
+mm_3,Global_active_power,média dos 3 dias anteriores,5,3,1,9
+temp_lag1,temp,temperatura média de ontem,3,3,2,8
