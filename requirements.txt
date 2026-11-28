@@ -8,3 +8,5 @@ river==0.27.0
 plotly==7.1.0
 streamlit==1.67.0
 holidays==0.109
+ipython==9.19.1
+jupyterlab==4.6.6
