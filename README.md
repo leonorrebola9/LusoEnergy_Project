@@ -325,5 +325,5 @@ Foi usada IA generativa como assistente. Todo o código foi revisto e é explic�
 
 | Nome | Número | GitHub |
 |---|---|---|
-| *Adriana Abreu* | *53672* | *adriana1005* |
-| *Leonor Rebola* | *56663* | *leonorrebola9* |
+| Adriana Abreu | 53672 | [@adriana1005](https://github.com/adriana1005) |
+| Leonor Rebola | 56663 | [@leonorrebola9](https://github.com/leonorrebola9) |
