@@ -2,7 +2,7 @@
 app.py - Dashboard LusoEnergia (Streamlit + Plotly).
 
 Correr a partir da raiz do projeto, DEPOIS dos três notebooks (01 -> 02 -> 03):
-    python -m streamlit run app.py
+    streamlit run app.py          (no Windows, se não funcionar: python -m streamlit run app.py)
 
 Páginas (menu no topo):
     Início             resumo do projeto e principais descobertas
@@ -20,6 +20,7 @@ import plotly.graph_objects as go
 import plotly.io as pio
 import streamlit as st
 
+from src.utils import carregar_dados, reindexar_minuto, missing_por_dia
 from src.utils import energia_diaria as agregar_por_dia
 from src.fluxo import Welford, JanelaDeslizante, EWMA, AlarmeZ
 
@@ -148,6 +149,14 @@ def rodape():
 # Dados (lidos uma vez e guardados em cache: mudar um controlo não volta a ler os ficheiros)
 # ----------------------------------------------------------------------------------------------
 @st.cache_data
+def qualidade():
+    """% de minutos em falta e nº de dias sem nenhuma leitura, nos dados brutos (antes do tratamento)."""
+    bruto = carregar_dados()
+    falta_dia = missing_por_dia(bruto)
+    return 100 * reindexar_minuto(bruto)["Global_active_power"].isna().mean(), int((falta_dia == 1).sum())
+
+
+@st.cache_data
 def ler_tratado():
     return pd.read_csv(TRATADO, index_col=0, parse_dates=True)
 
@@ -271,10 +280,13 @@ def pagina_visao():
     ideia(f"<b>Em resumo:</b> a casa gasta em média {num(k['media'])} kWh por dia. Consome-se bastante mais no "
           "inverno do que no verão, e em agosto de 2008 a casa esteve vazia durante quase um mês.")
 
-    c = st.columns(3)
+    pct_falta, dias_sem = qualidade()
+    c = st.columns(4)
     c[0].metric("Consumo médio diário", f"{num(kwh.mean())} kWh", border=True)
-    c[1].metric(f"Dia de maior consumo ({kwh.idxmax():%d/%m/%Y})", f"{num(kwh.max())} kWh", border=True)
-    c[2].metric("Dias com dados completos", f"{kwh.notna().sum()} de {len(kwh)}", border=True,
+    c[1].metric("Minutos em falta", f"{num(pct_falta, 2)} %", border=True,
+                help="Nos dados brutos. As lacunas até 3 horas foram preenchidas.")
+    c[2].metric("Dias sem nenhuma leitura", dias_sem, border=True)
+    c[3].metric("Dias com dados completos", f"{kwh.notna().sum()} de {len(kwh)}", border=True,
                 help="Dias com pelo menos 80 % dos minutos lidos. Os outros ficam de fora das análises por dia.")
 
     st.subheader("Calendário do consumo")
