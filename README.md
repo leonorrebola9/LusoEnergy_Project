@@ -79,6 +79,7 @@ LusoEnergy_Project/
 │   ├── 4_2_alarmes_avaliados.csv
 │   ├── 4_2_energia_diaria.csv
 │   └── 4_2_residuos.csv
+│   └── previsoes.csv
 │
 └── figures/                       # Figuras gravadas pelos notebooks
     ├── parte_I/
