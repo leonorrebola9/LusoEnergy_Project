@@ -47,10 +47,11 @@ O ficheiro `data/consumption.csv` contém os **dados brutos da janela, sem alter
 
 ```
 LusoEnergy_Project/
-├── 01_parteI_II.ipynb             # Parte I (fundação) + Parte II (visualização, PCA, t-SNE)
-├── 02_parteIII.ipynb              # Parte III (previsão do dia seguinte e seleção de variáveis)
+├── 01_partes_I_II.ipynb           # Parte I (fundação) + Parte II (visualização, PCA, t-SNE)
+├── 02_parte_III.ipynb             # Parte III (previsão do dia seguinte e seleção de variáveis)
 ├── 03_parte_IV.ipynb              # Parte IV (fluxo em tempo real, drift e alarmes)
 ├── 04_pergunta_livre.ipynb        # Pergunta livre
+├── 05_relatorio.ipynb             # Pergunta livre
 ├── app.py                         # Dashboard Streamlit
 ├── preparar_dataset.py            # Sorteio da janela (seed do grupo) e extração do CSV
 ├── temperatura.py                 # Descarga da temperatura horária (Open-Meteo)

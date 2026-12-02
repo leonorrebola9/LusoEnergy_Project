@@ -464,43 +464,40 @@ def pagina_previsao():
 # 4. Monitorização
 # ----------------------------------------------------------------------------------------------
 def pagina_monitorizacao():
-    cabecalho("Monitorização do fluxo", "Replay leitura a leitura e alarmes de consumo anormal.")
-    ideia("<b>Como funciona:</b> a cada 15 minutos, compara-se o consumo com o das horas anteriores (z-score). "
-          "Se for muito diferente, isto é, se |z| passar o limiar, há alarme. Muda a janela e o limiar e vê quantos "
-          "alarmes o operador receberia. <b>Recomendação:</b> janela de 24 h e limiar 5, cerca de 7 alarmes por mês.")
+    cabecalho("Monitorização", "O consumo em tempo real e os alarmes de consumo fora do normal.")
+    ideia("<b>Como funciona:</b> a cada 15 minutos, o consumo da casa é comparado com o das horas anteriores. "
+          "Se for muito diferente do habitual, há um alarme. Muda as regras abaixo e vê quantos alarmes o "
+          "operador receberia.")
 
-    st.subheader("Alarmes de anomalia (z-score em médias de 15 min)")
-    c = st.columns(2)
-    horas = c[0].select_slider("Janela de comparação (horas)", [1, 3, 6, 12, 24, 48, 168], value=24)
-    limiar = c[1].slider("Limiar do |z|", 2.0, 8.0, 5.0, 0.5)
-    with st.spinner("A calcular os z-scores do fluxo..."):
+    # ---------------- 1. Quantos alarmes vou receber? ----------------
+    st.subheader("Quantos alarmes vou receber?")
+    JANELAS = {6: "as últimas 6 horas", 24: "o último dia", 48: "os últimos 2 dias", 168: "a última semana"}
+    NAS = {6: "nas 6 horas anteriores", 24: "no dia anterior", 48: "nos 2 dias anteriores", 168: "na semana anterior"}
+    SENSIB = {3.0: "muito sensível", 4.0: "sensível", 5.0: "normal (recomendado)", 6.0: "pouco sensível",
+              8.0: "só casos extremos"}
+    c = st.columns(2, gap="large")
+    horas = c[0].select_slider("Comparar cada quarto de hora com", list(JANELAS), value=24, format_func=JANELAS.get,
+                               help="Janela do z-score: o período com que cada quarto de hora é comparado.")
+    limiar = c[1].select_slider("Sensibilidade do alarme", list(SENSIB), value=5.0, format_func=SENSIB.get,
+                                help="Limiar do z-score (3, 4, 5, 6 ou 8). Menos sensível = menos alarmes.")
+    with st.spinner("A calcular os alarmes..."):
         z = zscores(horas)
     alarmes = z[z.abs() > limiar]
-    n_dias = media_15min().index.normalize().nunique()
-
-    c = st.columns(3)
-    c[0].metric("Alarmes no período todo", len(alarmes), border=True)
-    c[1].metric("Alarmes por dia", f"{len(alarmes) / n_dias:.2f}".replace(".", ","), border=True)
-    c[2].metric("Alarmes por mês", f"{30.4 * len(alarmes) / n_dias:.0f}", border=True)
-
-    # Efeito do limiar na quantidade de alarmes, para a janela escolhida
-    limiares = np.arange(2.0, 8.01, 0.5)
-    efeito = pd.DataFrame({"limiar": limiares, "alarmes por mês": [30.4 * (z.abs() > l).sum() / n_dias for l in limiares]})
-    fig = px.line(efeito, x="limiar", y="alarmes por mês", markers=True, color_discrete_sequence=[AZUL])
-    fig.add_vline(x=limiar, line_dash="dot", line_color=BORDO)
-    fig.update_layout(height=280, title=f"Alarmes por mês conforme o limiar (janela de {horas} h)")
-    mostrar(fig)
-
     q15 = media_15min()
+    n_dias = q15.index.normalize().nunique()
+    por_mes = 30.4 * len(alarmes) / n_dias
+    st.markdown(f'<div class="ideia" style="font-size:1.15rem">Com estas regras, o operador receberia '
+                f'<span class="num" style="font-size:1.6rem">≈ {por_mes:.0f}</span> alarmes por mês '
+                f'<span style="color:#7a6f5c">({len(alarmes)} nos 18 meses)</span>.</div>', unsafe_allow_html=True)
 
     # Calendário: cada quadrado é um dia, a cor diz quantos alarmes houve nesse dia
-    st.markdown("**Calendário dos alarmes**")
+    st.markdown("**Em que dias houve alarmes**")
     por_dia = alarmes.groupby(alarmes.index.normalize()).size()
     dias = pd.date_range(q15.index.min().normalize(), q15.index.max().normalize(), freq="D")
     cal = pd.DataFrame({"n": por_dia.reindex(dias, fill_value=0)}, index=dias)
     cal.loc[~cal.index.isin(q15.index.normalize()), "n"] = np.nan          # dias sem leituras ficam em branco
-    cal["semana"] = cal.index - pd.to_timedelta(cal.index.dayofweek, unit="D")
-    cal["dia_sem"] = cal.index.dayofweek
+    cal["semana"] = cal.index - pd.to_timedelta(cal.index.day_of_week, unit="D")
+    cal["dia_sem"] = cal.index.day_of_week
     cal["txt"] = cal.index.strftime("%d/%m/%Y")
     grid = cal.pivot(index="dia_sem", columns="semana", values="n")
     txt = cal.pivot(index="dia_sem", columns="semana", values="txt")
@@ -518,73 +515,84 @@ def pagina_monitorizacao():
                                for m in meses])
     fig.update_layout(hovermode="closest")
     mostrar(fig, 260)
-    st.caption("Cada quadrado é um dia; bege = sem alarmes, quanto mais vermelho, mais alarmes. "
-               "Muda a janela ou o limiar e vê o calendário a encher ou a esvaziar.")
+    st.caption("Cada quadrado é um dia. Bege = sem alarmes; quanto mais vermelho, mais alarmes nesse dia.")
 
-    # Detalhe de um dia: escolhe-se por defeito o dia com mais alarmes
-    dia_default = por_dia.idxmax().date() if len(por_dia) else pd.Timestamp("2008-08-31").date()
-    dia_alarme = st.date_input("Ver um dia em detalhe", dia_default, key="dia_alarme",
-                               min_value=q15.index.min().date(), max_value=q15.index.max().date())
+    # ---------------- 2. O que aconteceu nesse dia ----------------
+    st.subheader("O que aconteceu nesse dia")
+    dia_default = por_dia.idxmax().date() if len(por_dia) else pd.Timestamp("2008-08-09").date()
+    dia_alarme = st.date_input("Escolhe um dia (começa no dia com mais alarmes)", dia_default, key="dia_alarme",
+                               min_value=q15.index.min().date(), max_value=q15.index.max().date(), format="DD/MM/YYYY")
     q = q15.loc[str(dia_alarme)]
     a = alarmes.loc[str(dia_alarme)] if len(alarmes) else alarmes
     fig = go.Figure()
-    fig.add_scatter(x=q.index, y=q.values, name="média de 15 min", line=dict(color=AZUL, width=2),
-                    fill="tozeroy", fillcolor="rgba(47,107,79,0.10)")
+    fig.add_scatter(x=q.index, y=q.values, name="consumo (média de 15 min)", line=dict(color=AZUL, width=2),
+                    fill="tozeroy", fillcolor="rgba(47,107,79,0.10)", hovertemplate="%{x|%Hh%M}<br>%{y:.2f} kW<extra></extra>")
     fig.add_scatter(x=a.index, y=q15.reindex(a.index), mode="markers", name="alarme",
-                    marker=dict(color=BORDO, size=12, line=dict(width=2, color="white")), customdata=a.values,
-                    hovertemplate="%{x|%Hh%M}<br>%{y:.2f} kW<br>z = %{customdata:.1f}<extra></extra>")
-    fig.update_layout(yaxis_title="Potência ativa (kW)", legend=dict(orientation="h", y=1.1))
-    st.markdown(f"**{pd.Timestamp(dia_alarme):%d/%m/%Y}: {len(a)} alarme(s)**")
+                    marker=dict(color=BORDO, size=12, line=dict(width=2, color="white")),
+                    hovertemplate="alarme às %{x|%Hh%M}<br>%{y:.2f} kW<extra></extra>")
+    fig.update_layout(yaxis_title="Consumo (kW)", legend=dict(orientation="h", y=1.1))
     mostrar(fig, 320)
-
-    avaliados = ler_output("4_2_alarmes_avaliados.csv")
-    if avaliados is not None:
-        with st.expander("Os 5 alarmes avaliados na Parte IV (janela de 24 h, limiar 4)"):
-            st.dataframe(avaliados, hide_index=True)
-
-    st.subheader("Replay do fluxo: como as médias reagem a uma mudança")
-    c = st.columns([1, 2])
-    dia = c[0].date_input("Dia", pd.Timestamp("2008-08-05").date(), key="dia_replay",
-                          min_value=q15.index.min().date(), max_value=q15.index.max().date())
-    h_ini, h_fim = c[1].slider("Horas a mostrar", 0, 24, (11, 14) if str(dia) == "2008-08-05" else (0, 24),
-                               key=f"horas_{dia}", format="%dh")
-    with st.spinner("A processar o fluxo leitura a leitura (só na primeira vez)..."):
-        r = replay_completo().loc[str(dia)]
-    d0 = pd.Timestamp(dia)
-    r = r.loc[d0 + pd.Timedelta(hours=h_ini): d0 + pd.Timedelta(hours=h_fim) - pd.Timedelta(minutes=1)]
-    if r.empty:
-        st.info("Não há leituras neste dia.")
+    if len(a) == 0:
+        st.info("Neste dia não houve alarmes com estas regras.")
     else:
-        fig = go.Figure()
-        fig.add_scatter(x=r.index, y=r["kW"], name="leitura ao minuto", mode="lines",
-                        line=dict(color="rgba(0,0,0,0)"), fill="tozeroy", fillcolor="rgba(207,198,178,0.55)",
-                        hovertemplate="%{y:.2f} kW")
-        fig.add_scatter(x=r.index, y=r["janela_60min"], name="janela de 60 min", line=dict(color=AZUL, width=3),
-                        hovertemplate="%{y:.2f} kW")
-        fig.add_scatter(x=r.index, y=r["ewma"], name="EWMA", line=dict(color=BORDO, width=3),
-                        hovertemplate="%{y:.2f} kW")
-        # nomes escritos no fim de cada linha, em vez de legenda
-        cima = "ewma" if r["ewma"].iloc[-1] >= r["janela_60min"].iloc[-1] else "janela_60min"
-        for col, nome, cor in [("janela_60min", "janela 60 min", AZUL), ("ewma", "EWMA", BORDO)]:
-            fig.add_annotation(x=r.index[-1], y=r[col].iloc[-1], text=f"<b>{nome}</b>", showarrow=False,
-                               xanchor="left", xshift=6, yshift=9 if col == cima else -9,
-                               font=dict(color=cor, size=13))
-        if str(dia) == "2008-08-05" and h_ini <= 11 and h_fim >= 13:
-            t = d0 + pd.Timedelta("11:55:00")
-            fig.add_vline(x=t, line_dash="dot", line_color="#7a6f5c")
-            fig.add_annotation(x=t, y=1, yref="paper", text="11h55: a casa fica vazia", showarrow=False,
-                               xanchor="left", xshift=6, font=dict(color="#7a6f5c", size=12))
-        fig.update_layout(yaxis_title="Potência ativa (kW)", showlegend=False, margin=dict(r=110))
-        mostrar(fig, 380)
-        st.caption("Cinzento = o que o contador lê a cada minuto. Verde = média dos últimos 60 minutos. "
-                   "Vermelho = EWMA, que dá mais peso às leituras recentes e por isso reage mais depressa. "
-                   "Usa o slider das horas para fazer zoom.")
-        c = st.columns(3)
-        fmt = lambda v: f"{v:.2f} kW".replace(".", ",")
-        c[0].metric("Média global até aqui (Welford)", fmt(r["welford"].iloc[-1]), border=True,
-                    help="Média de todas as leituras desde o início do fluxo; muda muito devagar.")
-        c[1].metric("Janela de 60 min no fim do período", fmt(r["janela_60min"].iloc[-1]), border=True)
-        c[2].metric("EWMA no fim do período", fmt(r["ewma"].iloc[-1]), border=True)
+        frases = []
+        for t in a.index[:8]:
+            agora = q15.loc[t]
+            antes = q15.loc[t - pd.Timedelta(hours=horas): t - pd.Timedelta(minutes=15)].mean()
+            comparacao = (f"{agora / antes:.0f} vezes mais".replace(".", ",") if agora > antes
+                          else "muito menos")
+            frases.append(f"- **{t:%Hh%M}:** a casa gastou {num(agora, 2)} kW, quando "
+                          f"{NAS[horas]} "
+                          f"gastava em média {num(antes, 2)} kW ({comparacao}).")
+        if len(a) > 8:
+            frases.append(f"- … e mais {len(a) - 8} alarme(s) neste dia.")
+        st.markdown("\n".join(frases))
+
+    avaliados = ler_output("4_2_alarmes_avaliados.csv", parse_dates=["instante"])
+    if avaliados is not None:
+        with st.expander("Exemplos: 5 alarmes verificados um a um na Parte IV"):
+            tabela = pd.DataFrame({"quando": avaliados["instante"].dt.strftime("%d/%m/%Y %Hh%M"),
+                                   "o que aconteceu": avaliados["o_que_aconteceu"],
+                                   "real ou falso?": avaliados["avaliacao"]})
+            st.dataframe(tabela, hide_index=True)
+            st.caption("Verificados com a janela de 1 dia e sensibilidade 4. Os falsos acontecem quando o dia anterior "
+                       "foi muito calmo: a rotina normal parece então um consumo anormal.")
+
+    # ---------------- 3. Replay do fluxo (fechado por defeito) ----------------
+    with st.expander("Ver o fluxo de leituras minuto a minuto (replay)"):
+        c = st.columns([1, 2])
+        dia = c[0].date_input("Dia", pd.Timestamp("2008-08-05").date(), key="dia_replay", format="DD/MM/YYYY",
+                              min_value=q15.index.min().date(), max_value=q15.index.max().date())
+        h_ini, h_fim = c[1].slider("Horas a mostrar", 0, 24, (11, 14) if str(dia) == "2008-08-05" else (0, 24),
+                                   key=f"horas_{dia}", format="%dh")
+        with st.spinner("A processar o fluxo leitura a leitura (só na primeira vez)..."):
+            r = replay_completo().loc[str(dia)]
+        d0 = pd.Timestamp(dia)
+        r = r.loc[d0 + pd.Timedelta(hours=h_ini): d0 + pd.Timedelta(hours=h_fim) - pd.Timedelta(minutes=1)]
+        if r.empty:
+            st.info("Não há leituras neste dia.")
+        else:
+            fig = go.Figure()
+            fig.add_scatter(x=r.index, y=r["kW"], name="leitura a cada minuto", mode="lines",
+                            line=dict(color="rgba(0,0,0,0)"), fill="tozeroy", fillcolor="rgba(207,198,178,0.55)",
+                            hovertemplate="%{y:.2f} kW")
+            linhas = [("welford", "normal da casa", "#7a6f5c", dict(width=2, dash="dot")),
+                      ("ewma", "consumo agora", AZUL, dict(width=3))]
+            for col, nome, cor, estilo in linhas:
+                fig.add_scatter(x=r.index, y=r[col], name=nome, line=dict(color=cor, **estilo),
+                                hovertemplate="%{y:.2f} kW")
+                fig.add_annotation(x=r.index[-1], y=r[col].iloc[-1], text=f"<b>{nome}</b>", showarrow=False,
+                                   xanchor="left", xshift=6, font=dict(color=cor, size=12))
+            if str(dia) == "2008-08-05" and h_ini <= 11 and h_fim >= 13:
+                t = d0 + pd.Timedelta("11:55:00")
+                fig.add_vline(x=t, line_dash="dot", line_color="#7a6f5c")
+                fig.add_annotation(x=t, y=1, yref="paper", text="11h55: a casa fica vazia", showarrow=False,
+                                   xanchor="left", xshift=6, font=dict(color="#7a6f5c", size=12))
+            fig.update_layout(yaxis_title="Consumo (kW)", showlegend=False, margin=dict(r=150))
+            mostrar(fig, 360)
+            st.caption("Bege = leitura do contador a cada minuto. Verde = consumo atual sem os saltos de minuto a "
+                       "minuto (EWMA). Pontilhado = consumo normal da casa, com todas as leituras até esse momento "
+                       "(Welford). Ambas são atualizadas a cada leitura que chega.")
     rodape()
 
 
