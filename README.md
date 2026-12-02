@@ -323,7 +323,7 @@ Foi usada IA generativa como assistente. Todo o código foi revisto e é explic�
 
 ## Autores
 
-| Nome | Número | GitHub 
-|---|---|
+| Nome | Número | GitHub |
+|---|---|---|
 | *Adriana Abreu* | *53672* | *adriana1005* |
 | *Leonor Rebola* | *56663* | *leonorrebola9* |
