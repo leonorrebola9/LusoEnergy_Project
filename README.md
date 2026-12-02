@@ -1,6 +1,6 @@
 # LusoEnergia: análise integral do consumo elétrico de uma habitação
 
-Projeto final da unidade curricular de **Análise de Dados**. O projeto segue os dados de uma habitação desde as leituras brutas, ao minuto, até à monitorização em tempo real. Em quatro partes, responde a três perguntas da LusoEnergia:
+Projeto final da Unidade Curricular de **Análise de Dados**. O projeto segue os dados de uma habitação desde as leituras brutas, ao minuto, até à monitorização em tempo real. Em quatro partes, responde a três perguntas da LusoEnergia:
 
 1. **Compreender**: quanto, quando e como se consome?
 2. **Antecipar**: quanto se vai consumir amanhã, e que variáveis vale a pena medir para o prever?
@@ -60,6 +60,7 @@ LusoEnergy_Project/
 ├── src/
 │   ├── utils.py                   # Carregamento, validação, missing, agregação diária, figuras
 │   └── fluxo.py                   # Estatísticas em fluxo (Welford, janela, EWMA, alarmes, ...)
+│   └── temperatura.py             # Temperatura horária de Sceaux (Open-Meteo)
 │
 ├── data/
 │   ├── consumption.csv            # Dados brutos da janela (não alterados)
@@ -316,7 +317,7 @@ A resposta está em `04_pergunta_livre.ipynb` e no relatório.
 
 ## Uso de IA generativa
 
-Foi usada IA generativa como assistente. A declaração completa (onde e para quê) está no relatório. Todo o código foi revisto e é explicável pelos membros do grupo.
+Foi usada IA generativa como assistente. Todo o código foi revisto e é explicável pelos membros do grupo.
 
 ---
 
@@ -326,5 +327,3 @@ Foi usada IA generativa como assistente. A declaração completa (onde e para qu
 |---|---|
 | *Adriana Abreu* | *53672* | *adriana1005* |
 | *Leonor Rebola* | *56663* | *leonorrebola9* |
-
-Unidade curricular de Análise de Dados, 2026/2027.
