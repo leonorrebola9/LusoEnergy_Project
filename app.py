@@ -335,24 +335,30 @@ def pagina_padroes():
         st.warning("Falta outputs/2_2_scores_projecoes.csv: corra primeiro o notebook das Partes I e II.")
         rodape()
         return
+    vista = st.radio("O que comparar", ["Estações do ano", "Dias úteis e fins de semana"], horizontal=True)
+    eixo_y, grupo = ("PC2", "estacao") if vista == "Estações do ano" else ("PC3", "tipo_dia")
     ideia("<b>Como ler:</b> cada ponto é um dia; dias com um consumo parecido ao longo das 24 horas ficam perto "
-          "uns dos outros. <b>Mais à direita</b> = dias em que se gastou mais. <b>Mais acima</b> = dias com mais "
-          "consumo de madrugada. Passa o rato por cima de um ponto para ver o dia.")
+          "uns dos outros. <b>Mais à direita</b> = dias em que se gastou mais. "
+          + ("<b>Mais acima</b> = dias com mais consumo de madrugada." if eixo_y == "PC2"
+             else "<b>Mais acima</b> = dias com rotina de dia útil; mais abaixo, rotina de fim de semana.")
+          + " Passa o rato por cima de um ponto para ver o dia.")
 
     scores["dia_txt"] = scores["dia"].dt.strftime("%d/%m/%Y")
     scores["kWh"] = energia_diaria().reindex(scores["dia"]).to_numpy()
-    scores["grupo"] = np.where(scores["ausencia"], "Casa vazia (férias)", scores["estacao"])
-    fig = px.scatter(scores, x="PC1", y="PC2", color="grupo",
-                     category_orders={"grupo": list(COR_EST) + ["Casa vazia (férias)"]},
-                     color_discrete_map={**COR_EST, "Casa vazia (férias)": "#a89f8c"},
-                     hover_data={"dia_txt": True, "tipo_dia": True, "kWh": ":.1f", "PC1": False, "PC2": False,
+    scores["grupo"] = np.where(scores["ausencia"], "Casa vazia (férias)", scores[grupo])
+    ordem = (list(COR_EST) if grupo == "estacao" else ["Dia útil", "Fim de semana"]) + ["Casa vazia (férias)"]
+    fig = px.scatter(scores, x="PC1", y=eixo_y, color="grupo", category_orders={"grupo": ordem},
+                     color_discrete_map={**COR_EST, "Dia útil": AZUL, "Fim de semana": LARANJA,
+                                         "Casa vazia (férias)": "#a89f8c"},
+                     hover_data={"dia_txt": True, "tipo_dia": True, "kWh": ":.1f", "PC1": False, eixo_y: False,
                                  "grupo": False},
                      labels={"dia_txt": "dia", "tipo_dia": "tipo de dia", "kWh": "consumo do dia (kWh)"})
     fig.update_traces(marker=dict(size=9, opacity=0.8, line=dict(width=0.5, color="white")))
     fig.update_layout(hovermode="closest", legend=dict(orientation="h", y=1.02, x=0, title=None),
                       xaxis=dict(title="dias de pouco consumo  ←  ·  →  dias de muito consumo", showticklabels=False,
                                  showgrid=False, zeroline=False),
-                      yaxis=dict(title="madrugada calma  ←  ·  →  madrugada com consumo",
+                      yaxis=dict(title=("madrugada calma  ←  ·  →  madrugada com consumo" if eixo_y == "PC2"
+                                        else "fim de semana  ←  ·  →  dia útil"),
                                  showticklabels=False, showgrid=False, zeroline=False))
     mostrar(fig, 520)
     st.caption("Os eixos resumem as 24 horas de cada dia em dois números, calculados com uma PCA na Parte II.")
