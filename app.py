@@ -229,7 +229,7 @@ def numeros_chave():
 # ----------------------------------------------------------------------------------------------
 def pagina_inicio():
     st.markdown('<div class="hero grande"><h1> Como consome esta casa?</h1>'
-                '<p>Dezoito meses de leituras ao minuto de uma habitação em Sceaux (França), transformados em '
+                '<p>Análise de dezoito meses (2008-08-06 a 2010-01-31) de leituras ao minuto de uma habitação em Sceaux (França), transformados em '
                 'respostas para a LusoEnergia: quanto se consome, quando, quanto se vai consumir amanhã e '
                 'quando é que alguma coisa está fora do normal.</p></div>', unsafe_allow_html=True)
     k = numeros_chave()
@@ -238,11 +238,11 @@ def pagina_inicio():
     c = st.columns(4)
     with c[0].container(border=True):
         st.markdown(f'<div class="num">−{100 * (1 - k["ver"] / k["inv"]):.0f} %</div>', unsafe_allow_html=True)
-        st.markdown(f"**O verão consome muito menos.** {num(k['ver'])} kWh/dia no verão contra {num(k['inv'])} "
+        st.markdown(f"**O verão consome muito menos.** {num(k['ver'])} kWh/dia no verão contra {num(k['inv'])} kWh/dia "
                     "no inverno. A maior parte da diferença está no consumo não submedido.")
     with c[1].container(border=True):
         st.markdown('<div class="num">25 dias</div>', unsafe_allow_html=True)
-        st.markdown(f"**Casa vazia em agosto de 2008.** O consumo cai para {num(k['aus'])} kWh/dia, a cozinha "
+        st.markdown(f"**Casa vazia em agosto de 2008.** O consumo entre 6 e 30 de agosto cai para {num(k['aus'])} kWh/dia, a cozinha "
                     "fica a zero e a rotina desaparece: muito provavelmente, férias.")
     with c[2].container(border=True):
         st.markdown(f'<div class="num">+{100 * (k["fds"] / k["util"] - 1):.0f} %</div>', unsafe_allow_html=True)
@@ -252,8 +252,8 @@ def pagina_inicio():
         z = zscores(24)
         n_dias = media_15min().index.normalize().nunique()
         st.markdown(f'<div class="num">≈{30.4 * (z.abs() > 5).sum() / n_dias:.0f} / mês</div>', unsafe_allow_html=True)
-        st.markdown("**Alarmes de consumo anormal.** Avisam quando, num quarto de hora, a casa gasta muito mais "
-                    "ou muito menos do que nas 24 horas anteriores (ex.: um aparelho esquecido ligado ou um corte).")
+        st.markdown("**Alarmes de consumo anormal.** Avisam quando, num quarto de hora, a casa tem gastos anormais, baixos ou elevados"
+                    " relativamente às 24 horas anteriores (ex.: um aparelho esquecido ligado ou um corte).")
 
     st.subheader("Explorar")
     c = st.columns(4)
