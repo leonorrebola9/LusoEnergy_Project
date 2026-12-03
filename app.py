@@ -193,13 +193,6 @@ def zscores(horas):
     return pd.Series(z).dropna()
 
 
-@st.cache_data
-def perfis_diarios():
-    """Consumo médio de cada hora (kW), uma linha por dia: a mesma matriz da PCA da Parte II."""
-    p = ler_tratado()["Global_active_power"]
-    return p.groupby([p.index.normalize(), p.index.hour]).mean().unstack()
-
-
 def ler_output(nome, **kw):
     caminho = OUT / nome
     return pd.read_csv(caminho, **kw) if caminho.exists() else None
@@ -218,8 +211,8 @@ def numeros_chave():
     sem_aus = kwh[(kwh.index < AUS_INI) | (kwh.index > AUS_FIM)]
     inv = sem_aus[sem_aus.index.month.isin([12, 1, 2])].mean()
     ver = sem_aus[sem_aus.index.month.isin([6, 7, 8])].mean()
-    fds = sem_aus[sem_aus.index.dayofweek >= 5].mean()
-    util = sem_aus[sem_aus.index.dayofweek < 5].mean()
+    fds = sem_aus[sem_aus.index.day_of_week >= 5].mean()
+    util = sem_aus[sem_aus.index.day_of_week < 5].mean()
     aus = kwh.loc[AUS_INI:AUS_FIM].mean()
     return dict(media=kwh.mean(), inv=inv, ver=ver, fds=fds, util=util, aus=aus)
 
@@ -229,7 +222,7 @@ def numeros_chave():
 # ----------------------------------------------------------------------------------------------
 def pagina_inicio():
     st.markdown('<div class="hero grande"><h1> Como consome esta casa?</h1>'
-                '<p>Análise de dezoito meses (2008-08-06 a 2010-01-31) de leituras ao minuto de uma habitação em Sceaux (França), transformados em '
+                '<p>Análise de dezoito meses (1 de maio de 2008 a 31 de outubro de 2009) de leituras ao minuto de uma habitação em Sceaux (França), transformados em '
                 'respostas para a LusoEnergia: quanto se consome, quando, quanto se vai consumir amanhã e '
                 'quando é que alguma coisa está fora do normal.</p></div>', unsafe_allow_html=True)
     k = numeros_chave()
@@ -252,21 +245,9 @@ def pagina_inicio():
         z = zscores(24)
         n_dias = media_15min().index.normalize().nunique()
         st.markdown(f'<div class="num">≈{30.4 * (z.abs() > 5).sum() / n_dias:.0f} / mês</div>', unsafe_allow_html=True)
-        st.markdown("**Alarmes de consumo anormal.** Avisam quando, num quarto de hora, a casa tem gastos anormais, baixos ou elevados"
-                    " relativamente às 24 horas anteriores (ex.: um aparelho esquecido ligado ou um corte).")
+        st.markdown("**Alarmes de consumo anormal.** Avisam quando, num quarto de hora, a casa gasta muito mais do que "
+                    "nas 24 horas anteriores (ex.: consumo numa casa que devia estar vazia).")
 
-    st.subheader("Explorar")
-    c = st.columns(4)
-    descricoes = [
-        ("visao", "Quanto se consome, dia a dia, ao longo dos 18 meses."),
-        ("padroes", "Dia, semana e ano: quando se consome mais, e o mapa dos dias."),
-        ("previsao", "O consumo previsto para o dia seguinte contra o real."),
-        ("monitor", "O fluxo minuto a minuto e os alarmes, com controlos para o operador."),
-    ]
-    for col, (chave, texto) in zip(c, descricoes):
-        with col.container(border=True):
-            st.page_link(PAGINAS[chave], label=f"**{PAGINAS[chave].title}**", icon=PAGINAS[chave].icon)
-            st.caption(texto)
     rodape()
 
 
@@ -281,18 +262,16 @@ def pagina_visao():
           "inverno do que no verão, e em agosto de 2008 a casa esteve vazia durante quase um mês.")
 
     pct_falta, dias_sem = qualidade()
-    c = st.columns(4)
+    c = st.columns(3)
     c[0].metric("Consumo médio diário", f"{num(kwh.mean())} kWh", border=True)
     c[1].metric("Minutos em falta", f"{num(pct_falta, 2)} %", border=True,
                 help="Nos dados brutos. As lacunas até 3 horas foram preenchidas.")
     c[2].metric("Dias sem nenhuma leitura", dias_sem, border=True)
-    c[3].metric("Dias com dados completos", f"{kwh.notna().sum()} de {len(kwh)}", border=True,
-                help="Dias com pelo menos 80 % dos minutos lidos. Os outros ficam de fora das análises por dia.")
 
     st.subheader("Calendário do consumo")
     cal = kwh.to_frame("kWh")
-    cal["semana"] = cal.index - pd.to_timedelta(cal.index.dayofweek, unit="D")
-    cal["dia_sem"] = cal.index.dayofweek
+    cal["semana"] = cal.index - pd.to_timedelta(cal.index.day_of_week, unit="D")
+    cal["dia_sem"] = cal.index.day_of_week
     cal["txt"] = cal.index.strftime("%d/%m/%Y")
     grid = cal.pivot(index="dia_sem", columns="semana", values="kWh")
     txt = cal.pivot(index="dia_sem", columns="semana", values="txt")
@@ -338,7 +317,7 @@ def pagina_padroes():
     mostrar(fig)
     st.subheader("A semana típica, hora a hora")
     p = tratado.loc[str(ini):str(fim), "Global_active_power"].dropna()
-    semana = p.groupby([p.index.dayofweek, p.index.hour]).mean().unstack()
+    semana = p.groupby([p.index.day_of_week, p.index.hour]).mean().unstack()
     fig = go.Figure(go.Heatmap(z=semana.values, x=[f"{h}h" for h in semana.columns],
                                y=["seg", "ter", "qua", "qui", "sex", "sáb", "dom"], xgap=1, ygap=1,
                                colorscale=[[i / 6, c_] for i, c_ in enumerate(AZUIS)],
@@ -356,51 +335,27 @@ def pagina_padroes():
         st.warning("Falta outputs/2_2_scores_projecoes.csv: corra primeiro o notebook das Partes I e II.")
         rodape()
         return
-    vista = st.radio("O que comparar", ["Estações do ano", "Dias úteis e fins de semana"], horizontal=True)
-    eixo_y, grupo = ("PC2", "estacao") if vista == "Estações do ano" else ("PC3", "tipo_dia")
     ideia("<b>Como ler:</b> cada ponto é um dia; dias com um consumo parecido ao longo das 24 horas ficam perto "
-          "uns dos outros. <b>Mais à direita</b> = dias em que se gastou mais. "
-          + ("<b>Mais acima</b> = dias com mais consumo de madrugada." if eixo_y == "PC2"
-             else "<b>Mais acima</b> = dias com rotina de dia útil; mais abaixo, rotina de fim de semana.")
-          + " <b>Clica num ponto</b> para ver como foi esse dia.")
+          "uns dos outros. <b>Mais à direita</b> = dias em que se gastou mais. <b>Mais acima</b> = dias com mais "
+          "consumo de madrugada. Passa o rato por cima de um ponto para ver o dia.")
 
     scores["dia_txt"] = scores["dia"].dt.strftime("%d/%m/%Y")
     scores["kWh"] = energia_diaria().reindex(scores["dia"]).to_numpy()
-    scores["grupo"] = np.where(scores["ausencia"], "Casa vazia (férias)", scores[grupo])
-    ordem = (list(COR_EST) if grupo == "estacao" else ["Dia útil", "Fim de semana"]) + ["Casa vazia (férias)"]
-    fig = px.scatter(scores, x="PC1", y=eixo_y, color="grupo", category_orders={"grupo": ordem},
-                     color_discrete_map={**COR_EST, "Dia útil": AZUL, "Fim de semana": LARANJA,
-                                         "Casa vazia (férias)": "#a89f8c"},
-                     custom_data=["dia_txt"],
-                     hover_data={"dia_txt": True, "kWh": ":.1f", "PC1": False, eixo_y: False, "grupo": False},
-                     labels={"dia_txt": "dia", "kWh": "consumo do dia (kWh)"})
+    scores["grupo"] = np.where(scores["ausencia"], "Casa vazia (férias)", scores["estacao"])
+    fig = px.scatter(scores, x="PC1", y="PC2", color="grupo",
+                     category_orders={"grupo": list(COR_EST) + ["Casa vazia (férias)"]},
+                     color_discrete_map={**COR_EST, "Casa vazia (férias)": "#a89f8c"},
+                     hover_data={"dia_txt": True, "tipo_dia": True, "kWh": ":.1f", "PC1": False, "PC2": False,
+                                 "grupo": False},
+                     labels={"dia_txt": "dia", "tipo_dia": "tipo de dia", "kWh": "consumo do dia (kWh)"})
     fig.update_traces(marker=dict(size=9, opacity=0.8, line=dict(width=0.5, color="white")))
     fig.update_layout(hovermode="closest", legend=dict(orientation="h", y=1.02, x=0, title=None),
                       xaxis=dict(title="dias de pouco consumo  ←  ·  →  dias de muito consumo", showticklabels=False,
                                  showgrid=False, zeroline=False),
-                      yaxis=dict(title=("madrugada calma  ←  ·  →  madrugada com consumo" if eixo_y == "PC2"
-                                        else "fim de semana  ←  ·  →  dia útil"),
+                      yaxis=dict(title="madrugada calma  ←  ·  →  madrugada com consumo",
                                  showticklabels=False, showgrid=False, zeroline=False))
-    evento = mostrar(fig, 520, clicavel=True, key="mapa_dias")
-    perfis = perfis_diarios().reindex(scores["dia"])
+    mostrar(fig, 520)
     st.caption("Os eixos resumem as 24 horas de cada dia em dois números, calculados com uma PCA na Parte II.")
-
-    # O dia em que se clicou
-    pontos = evento.selection.points if evento and evento.selection else []
-    if pontos:
-        dia = pd.Timestamp(pd.to_datetime(pontos[0]["customdata"][0], dayfirst=True))
-        linha = scores.set_index("dia").loc[dia]
-        st.markdown(f"**{dia:%d/%m/%Y} · {linha['tipo_dia']} · {linha['estacao']} · "
-                    f"{num(linha['kWh'])} kWh no dia**")
-        fig = go.Figure()
-        fig.add_scatter(x=list(range(24)), y=perfis.mean().values, name="média de todos os dias",
-                        line=dict(color="#a89f8c", width=1.5, dash="dot"))
-        fig.add_scatter(x=list(range(24)), y=perfis.loc[dia].values, name=f"{dia:%d/%m/%Y}",
-                        line=dict(color=AZUL, width=3), fill="tozeroy", fillcolor="rgba(47,107,79,0.10)")
-        fig.update_layout(yaxis_title="kW", xaxis_title="hora do dia", xaxis=dict(dtick=3, tickformatstops=[]))
-        mostrar(fig, 300)
-    else:
-        st.info("Clica num ponto do mapa para ver as 24 horas desse dia.", icon=":material/touch_app:")
     rodape()
 
 
@@ -439,12 +394,12 @@ def pagina_previsao():
                    "consumo do mesmo dia da semana anterior. Arrasta a barra de baixo para fazer zoom. "
                    "Cada dia foi previsto por um modelo treinado só com dias anteriores.")
 
-        st.subheader("Erro por período")
-        periodo = st.radio("Agrupar por", ["mês", "fold da validação"], horizontal=True)
-        grupo = prev["dia"].dt.to_period("M").astype(str) if periodo == "mês" else prev["fold"].astype(str)
+        st.subheader("Erro médio por mês")
         erro = pd.DataFrame({"modelo": (prev["previsto"] - prev["real"]).abs(),
-                             "previsão simples": (prev["baseline"] - prev["real"]).abs()}).groupby(grupo.values).mean()
-        fig = px.bar(erro, barmode="group", labels={"index": periodo, "value": "erro médio (kWh/dia)", "variable": ""},
+                             "previsão simples": (prev["baseline"] - prev["real"]).abs()})
+        erro = erro.groupby(prev["dia"].dt.to_period("M").values).mean()     # meses por ordem cronológica
+        erro.index = [f"{MESES[p.month - 1]} {p.year}" for p in erro.index]
+        fig = px.bar(erro, barmode="group", labels={"index": "mês", "value": "erro médio (kWh/dia)", "variable": ""},
                      color_discrete_map={"modelo": AZUL, "previsão simples": LARANJA})
         fig.update_layout(hovermode="closest", bargap=0.3, bargroupgap=0.08)
         mostrar(fig, 360)
@@ -468,6 +423,19 @@ def pagina_monitorizacao():
     ideia("<b>Como funciona:</b> a cada 15 minutos, o consumo da casa é comparado com o das horas anteriores. "
           "Se for muito diferente do habitual, há um alarme. Muda as regras abaixo e vê quantos alarmes o "
           "operador receberia.")
+
+    with st.expander("Como funcionam os alarmes"):
+        st.markdown(
+            "- **Porquê 15 minutos:** ao minuto, cada aparelho que liga daria alarme (entre 15 e 85 por dia).\n"
+            "- **Comparar com** é a janela do z-score; **sensibilidade** é o limiar do z-score.\n"
+            "- **Regra recomendada:** as 24 horas anteriores e sensibilidade normal (limiar 5), cerca de 7 alarmes "
+            "por mês, um número que um operador consegue acompanhar.\n"
+            "- **Porquê 24 horas e não 7 dias:** com 7 dias há menos alarmes, mas deixa de se detetar consumo numa "
+            "casa que devia estar vazia, o alarme mais útil.\n"
+            "- **Ponto fraco:** depois de um dia muito calmo, um jantar normal pode dar alarme. Dos 5 alarmes "
+            "avaliados na Parte IV, 3 eram reais e 2 eram falsos, ambos por esta razão.\n"
+            "- **Replay** (no fim da página): o «consumo agora» é a EWMA e o «normal da casa» é o Welford, ambos "
+            "atualizados a cada leitura que chega.")
 
     # ---------------- 1. Quantos alarmes vou receber? ----------------
     st.subheader("Quantos alarmes vou receber?")
@@ -549,16 +517,6 @@ def pagina_monitorizacao():
         if len(a) > 8:
             frases.append(f"- … e mais {len(a) - 8} alarme(s) neste dia.")
         st.markdown("\n".join(frases))
-
-    avaliados = ler_output("4_2_alarmes_avaliados.csv", parse_dates=["instante"])
-    if avaliados is not None:
-        with st.expander("Exemplos: 5 alarmes verificados um a um na Parte IV"):
-            tabela = pd.DataFrame({"quando": avaliados["instante"].dt.strftime("%d/%m/%Y %Hh%M"),
-                                   "o que aconteceu": avaliados["o_que_aconteceu"],
-                                   "real ou falso?": avaliados["avaliacao"]})
-            st.dataframe(tabela, hide_index=True)
-            st.caption("Verificados comparando com as 24 horas anteriores e sensibilidade «sensível» (limiar 4). Os falsos acontecem quando o dia anterior "
-                       "foi muito calmo: a rotina normal parece então um consumo anormal.")
 
     # ---------------- 3. Replay do fluxo (fechado por defeito) ----------------
     with st.expander("Ver o fluxo de leituras minuto a minuto (replay)"):
