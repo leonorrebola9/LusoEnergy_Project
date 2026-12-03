@@ -471,8 +471,8 @@ def pagina_monitorizacao():
 
     # ---------------- 1. Quantos alarmes vou receber? ----------------
     st.subheader("Quantos alarmes vou receber?")
-    JANELAS = {6: "as últimas 6 horas", 24: "o último dia", 48: "os últimos 2 dias", 168: "a última semana"}
-    NAS = {6: "nas 6 horas anteriores", 24: "no dia anterior", 48: "nos 2 dias anteriores", 168: "na semana anterior"}
+    JANELAS = {6: "as 6 horas anteriores", 24: "as 24 horas anteriores", 48: "as 48 horas anteriores", 168: "os 7 dias anteriores"}
+    NAS = {6: "nas 6 horas anteriores", 24: "nas 24 horas anteriores", 48: "nas 48 horas anteriores", 168: "nos 7 dias anteriores"}
     SENSIB = {3.0: "muito sensível", 4.0: "sensível", 5.0: "normal (recomendado)", 6.0: "pouco sensível",
               8.0: "só casos extremos"}
     c = st.columns(2, gap="large")
@@ -480,6 +480,8 @@ def pagina_monitorizacao():
                                help="Janela do z-score: o período com que cada quarto de hora é comparado.")
     limiar = c[1].select_slider("Sensibilidade do alarme", list(SENSIB), value=5.0, format_func=SENSIB.get,
                                 help="Limiar do z-score (3, 4, 5, 6 ou 8). Menos sensível = menos alarmes.")
+    st.caption("**Regra recomendada:** comparar com as 24 horas anteriores, com sensibilidade normal (limiar 5). "
+               "A janela anda com o tempo: um alarme às 14h15 de domingo compara com o consumo desde as 14h15 de sábado.")
     with st.spinner("A calcular os alarmes..."):
         z = zscores(horas)
     alarmes = z[z.abs() > limiar]
@@ -555,7 +557,7 @@ def pagina_monitorizacao():
                                    "o que aconteceu": avaliados["o_que_aconteceu"],
                                    "real ou falso?": avaliados["avaliacao"]})
             st.dataframe(tabela, hide_index=True)
-            st.caption("Verificados com a janela de 1 dia e sensibilidade 4. Os falsos acontecem quando o dia anterior "
+            st.caption("Verificados comparando com as 24 horas anteriores e sensibilidade «sensível» (limiar 4). Os falsos acontecem quando o dia anterior "
                        "foi muito calmo: a rotina normal parece então um consumo anormal.")
 
     # ---------------- 3. Replay do fluxo (fechado por defeito) ----------------
